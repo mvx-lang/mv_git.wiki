@@ -108,6 +108,47 @@ or the UniObjects login has nothing to authenticate against.
 
 ---
 
+## `init: repository path '…' is not owned by current user`
+
+This is **libgit2's** check, not a udt-git rule — udt-git only prepends `init:`
+and passes the underlying `GIT_EOWNER` message through. It is git's
+[CVE-2022-24765](https://github.blog/2022-04-12-git-security-vulnerability-announcement/)
+mitigation: git/libgit2 refuse to operate on a repository whose top worktree
+directory is owned by a **different** user than the running process, because a
+`.git/config` (or hooks) you do not control can execute arbitrary commands.
+
+**Expect this on UniData.** The mitigation targets shared *workstations*, but it
+fires constantly here for exactly the opposite reason: **a UniData account is
+almost always a shared directory owned by the DBA / install user** (`root`,
+`unidata`, …), while `udt-git` runs as whichever user invoked it. So the owner
+rarely matches — this is the normal case, not a misconfiguration.
+
+Allow-list the account directory (libgit2 honours git's `safe.directory`):
+
+```console
+$ git config --global --add safe.directory /usr/ud83/demo   # this account
+$ git config --global --add safe.directory '*'              # any account, all users
+```
+
+`--global` writes the caller's `~/.gitconfig`; for a host-wide rule that covers
+every user, put it in `/etc/gitconfig` instead:
+
+```console
+$ sudo git config --system --add safe.directory '*'
+```
+
+> An MVPKG install of `git`, and a udt-git built with the ownership check
+> disabled for its own sessions, avoid this — the check only makes sense for a
+> multi-user workstation, not a server tool pointed at DBA-owned account files.
+
+*(A `could not catalog the GIT verb (is the package's CallC library built?)`
+line alongside this is separate and non-fatal: a standalone binary-only install
+has no CallC library, so the in-session `GIT` verb can't be catalogued. The
+`udt-git` CLI — `add` / `commit` / `status` / `log` — still works; the
+in-session `GIT` verb needs the MVPKG CallC build.)*
+
+---
+
 ## `udt-git add` reports `staged 0 record(s)`, `status` shows nothing
 
 The session opened fine, but the target has no records to stage.
