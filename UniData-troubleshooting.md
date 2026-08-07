@@ -123,10 +123,43 @@ The session opened fine, but the target has no records to stage.
 
 ## `libgit2` missing or wrong version
 
-`udt-git` is built against **libgit2 1.9.x**; distributions ship a much older
-one, so the release binary won't resolve it. Build 1.9.x from source into
-`/usr/local` (see the [demo](udt-demo)), then `sudo ldconfig`, and re-run
-`sh preflight.sh` until the libgit2 line is `ok`.
+**Version required.** The `udt-git` release binary dynamically links
+**`libgit2.so.1.9`** — i.e. libgit2 **1.9.x**. libgit2's soname is
+`major.minor`, so a different series (1.8, 1.10, or the ancient 0.26) will
+**not** load, even though the file is called `libgit2.so`. Check what the binary
+actually needs with `ldd ./udt-git | grep libgit2`.
+
+- **Runtime (prebuilt release):** libgit2 **1.9.x**.
+- **Minimum to build from source:** libgit2 **≥ 1.0.0** (the engine uses
+  `git_blob_create_from_buffer`, added in 1.0). The binary you build then needs
+  whatever series you built it against — so build against 1.9.x to match the
+  released binaries.
+
+**Distros ship far older.** Rocky/RHEL 8 base only has **0.26.8**
+(`libgit2.so.26`). **EPEL 8** carries a newer versioned compat package,
+**`libgit2_1.7` = 1.7.2** (`dnf install epel-release && dnf install
+libgit2_1.7`, giving `libgit2.so.1.7`) — but that is **1.7, not 1.9**, so it
+does *not* satisfy a release binary linked against `.so.1.9`. No 1.8/1.9 is
+packaged for EL8 anywhere.
+
+> **Tip.** If you build `udt-git` yourself, building it against EPEL's
+> `libgit2_1.7-devel` instead of a hand-built 1.9 means the binary needs only
+> `libgit2.so.1.7`, which end users can then get from EPEL with a single
+> `dnf install libgit2_1.7` — no source build on their side. The engine's floor
+> is 1.0, so 1.7 is fine.
+
+To match the **official 1.9.x** release binaries, build 1.9.x from source:
+
+```console
+$ sudo dnf install -y gcc make cmake git openssl-devel zlib-devel
+$ git clone --depth 1 -b v1.9.1 https://github.com/libgit2/libgit2
+$ cmake -S libgit2 -B libgit2/b -DCMAKE_INSTALL_PREFIX=/usr/local \
+        -DCMAKE_INSTALL_LIBDIR=lib64 -DBUILD_TESTS=OFF -DUSE_SSH=OFF
+$ cmake --build libgit2/b -j2 && sudo cmake --install libgit2/b
+$ echo /usr/local/lib64 | sudo tee /etc/ld.so.conf.d/local.conf && sudo ldconfig
+```
+
+Then re-run `sh preflight.sh` until the libgit2 line is `ok`.
 
 ---
 

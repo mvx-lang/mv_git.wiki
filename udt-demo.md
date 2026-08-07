@@ -13,7 +13,11 @@ Everything below was captured live from a fresh Rocky 8 + UniData 8.3.2 containe
   listening, the `udcs` service, a login user + password). A stock UniData
   install has this; for the build container see the appendix.
 - The bundled **`demo`** account (`$UDTHOME/demo`).
-- `libgit2` 1.9.x present at runtime (the release binary links it).
+- **`libgit2` 1.9.x** present at runtime. The release binary links
+  `libgit2.so.1.9`, so a different major.minor will not load. Distro packages
+  are usually far older (Rocky/RHEL 8 ships **0.26**), so build 1.9.x from
+  source (below). *(Building `udt-git` yourself needs libgit2 ≥ 1.0 — but the
+  resulting binary then requires whatever version you built it against.)*
 
 ## 1 — Download and install the release
 
