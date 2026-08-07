@@ -18,36 +18,59 @@ $ UDTHOME=/usr/ud83 sh preflight.sh
 
 **Meaning.** `81014 = UVRPC_CANT_FIND_SERVICE` — unirpcd could not find the
 `udcs` service in its services file. Every `udt-git` record operation
-(`add`, `commit` of real records, `status` that reads records) fails; `init`
-still "works" because it only touches the local git side.
+(`add`, `commit`/`status` that read records) fails; `init` still "works" because
+it only touches the local git side.
 
-**Cause.** The `udcs` connection service is missing from `unirpcservices`, or —
-the easy trap — is present but **malformed**. The format is exact:
+> **Don't assume the service is missing.** `udtsetup` **does** configure `udcs`
+> (and `defcs`, `udserver`, …) at install time. But `unirpcservices` is owned
+> `root:bin`, mode **600** — reading it as a non-root user returns *nothing*
+> (permission denied), which is easy to mistake for an empty/missing config.
+> **Check it with `sudo`** before touching it:
+>
+> ```console
+> $ sudo cat /usr/unishared/unirpc/unirpcservices
+> udcs /usr/ud83/bin/udapi_server * TCP/IP 0 3600
+> defcs /usr/ud83/bin/udapi_server * TCP/IP 0 3600
+> ...
+> ```
+>
+> Overwriting a correctly-configured file (because a non-root `cat` looked
+> empty) is itself a common way to *cause* 81014.
+
+**If the entry really is missing or malformed**, the format is exact —
+`service program host transport flag timeout`:
 
 ```
 udcs   /usr/ud83/bin/udapi_server * TCP/IP 0 3600
 defcs  /usr/ud83/bin/udapi_server * TCP/IP 0 3600
 ```
 
-Fields are `service  program  host  transport  flag  timeout`. A very common
-mistake is inserting a stray flag after the name, e.g.
+A frequent mistake is a stray field after the name, e.g.
 `udcs 0 /usr/ud83/bin/udapi_server` — unirpcd silently fails to parse that line
-and **every** session open then returns 81014.
-
-**Fix.**
+and every session open returns 81014. **unirpcd only reads the file at
+startup**, so restart it after any edit:
 
 ```console
-$ US=/usr/unishared            # $UNISHARED; default /usr/unishared
-$ printf 'udcs  /usr/ud83/bin/udapi_server * TCP/IP 0 3600\ndefcs /usr/ud83/bin/udapi_server * TCP/IP 0 3600\n' \
-    | sudo tee "$US/unirpc/unirpcservices"
-$ sudo chown root:bin "$US/unirpc/unirpcservices" && sudo chmod 600 "$US/unirpc/unirpcservices"
-# unirpcd reads the file only at startup — restart it:
 $ export UDTHOME=/usr/ud83 PATH=$UDTHOME/bin:$PATH
 $ sudo -E stopunirpcd ; sudo -E startunirpcd
 ```
 
-The authoritative entry is whatever `udtsetup` writes:
-`"$service $UDTBIN/$executable * TCP/IP 0 3600"`.
+## `add` succeeds to connect but every login is rejected — fresh/cloud installs
+
+Even with `udcs` configured, a *newly provisioned* server (especially a cloud
+image) is usually missing two things UniObjects login needs:
+
+- **`/etc/pam.d/udcs`** — `udtsetup` does not create it, and without it PAM
+  falls through to deny, so the login fails. Create it:
+
+  ```console
+  $ printf 'auth     required pam_unix.so nullok\naccount  required pam_unix.so\n' \
+      | sudo tee /etc/pam.d/udcs
+  ```
+
+- **A password on the login user** — cloud images create the user **key-only**
+  (`passwd -S` shows `LK`, password locked), so there is nothing for
+  `UDT_PASSWORD` to authenticate against. Give it one (matching `UDT_PASSWORD`).
 
 ---
 
