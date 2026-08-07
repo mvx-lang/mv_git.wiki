@@ -1,0 +1,125 @@
+# UniData troubleshooting — deploying `udt-git`
+
+The [UniData demo](udt-demo) shows the setup on a correctly-configured server.
+This page is the flip side: **symptoms you may hit and how to fix them**, mostly
+around UniObjects/UniRPC, which a stock install (or a Trial Edition) does not
+always leave ready.
+
+**First step for any of these:** run the release's preflight, which checks the
+whole runtime in one shot:
+
+```console
+$ UDTHOME=/usr/ud83 sh preflight.sh
+```
+
+---
+
+## `cannot open UniData session … (code 81014)`
+
+**Meaning.** `81014 = UVRPC_CANT_FIND_SERVICE` — unirpcd could not find the
+`udcs` service in its services file. Every `udt-git` record operation
+(`add`, `commit` of real records, `status` that reads records) fails; `init`
+still "works" because it only touches the local git side.
+
+**Cause.** The `udcs` connection service is missing from `unirpcservices`, or —
+the easy trap — is present but **malformed**. The format is exact:
+
+```
+udcs   /usr/ud83/bin/udapi_server * TCP/IP 0 3600
+defcs  /usr/ud83/bin/udapi_server * TCP/IP 0 3600
+```
+
+Fields are `service  program  host  transport  flag  timeout`. A very common
+mistake is inserting a stray flag after the name, e.g.
+`udcs 0 /usr/ud83/bin/udapi_server` — unirpcd silently fails to parse that line
+and **every** session open then returns 81014.
+
+**Fix.**
+
+```console
+$ US=/usr/unishared            # $UNISHARED; default /usr/unishared
+$ printf 'udcs  /usr/ud83/bin/udapi_server * TCP/IP 0 3600\ndefcs /usr/ud83/bin/udapi_server * TCP/IP 0 3600\n' \
+    | sudo tee "$US/unirpc/unirpcservices"
+$ sudo chown root:bin "$US/unirpc/unirpcservices" && sudo chmod 600 "$US/unirpc/unirpcservices"
+# unirpcd reads the file only at startup — restart it:
+$ export UDTHOME=/usr/ud83 PATH=$UDTHOME/bin:$PATH
+$ sudo -E stopunirpcd ; sudo -E startunirpcd
+```
+
+The authoritative entry is whatever `udtsetup` writes:
+`"$service $UDTBIN/$executable * TCP/IP 0 3600"`.
+
+---
+
+## `udtsetup` (or any udt binary): `libunidata.so: cannot open shared object file`
+
+**Cause.** UniData's own shared libraries (`libunidata.so`, `libu2callc.so`, …)
+live in `$UDTHOME/bin`, which is not on the dynamic loader's path. Even
+`udtsetup`'s helper `accessory` needs them, so a fresh install can loop on the
+license prompt printing this error.
+
+**Fix — put `$UDTHOME/bin` on the loader path once:**
+
+```console
+$ echo /usr/ud83/bin | sudo tee /etc/ld.so.conf.d/unidata.conf
+$ sudo ldconfig
+```
+
+---
+
+## The session connects but the login is rejected
+
+**Cause.** No PAM service for the connection service, so authentication falls
+through to `pam_deny`; or the login user has no password.
+
+**Fix.**
+
+```console
+$ printf 'auth     required pam_unix.so nullok\naccount  required pam_unix.so\n' \
+    | sudo tee /etc/pam.d/udcs
+# and give UDT_USER a real password that matches UDT_PASSWORD
+```
+
+Cloud images often create the login user **key-only** (no password) — set one,
+or the UniObjects login has nothing to authenticate against.
+
+---
+
+## `udt-git add` reports `staged 0 record(s)`, `status` shows nothing
+
+The session opened fine, but the target has no records to stage.
+
+- The `-a <account>` directory must be a **real UniData account** UniData can
+  `LOGTO` — a valid `VOC` with file pointers that resolve *inside that
+  directory*. Copying another account's `VOC` (e.g. `XDEMO`'s) does **not** make
+  a working account; use the bundled **`demo`** account, or create one properly.
+- The named file must actually contain records — check in a session:
+  `COUNT <FILE>`.
+
+---
+
+## `libgit2` missing or wrong version
+
+`udt-git` is built against **libgit2 1.9.x**; distributions ship a much older
+one, so the release binary won't resolve it. Build 1.9.x from source into
+`/usr/local` (see the [demo](udt-demo)), then `sudo ldconfig`, and re-run
+`sh preflight.sh` until the libgit2 line is `ok`.
+
+---
+
+## UniRPC session error codes (`81xxx`)
+
+From `$UDTHOME/bin/include/intcall.h` — the code `udt-git` prints on a failed
+session open:
+
+| Code  | Name                     | Meaning / fix |
+|-------|--------------------------|---------------|
+| 81011 | `UVRPC_UNKNOWN_HOST`     | bad `UDT_HOST`, or the host isn't responding |
+| 81012 | `UVRPC_FORK_FAILED`      | unirpcd couldn't fork the service — check the service's program path + perms |
+| 81013 | `UVRPC_CANT_OPEN_SERV_FILE` | `unirpcservices` missing/unreadable (wrong path or permissions) |
+| 81014 | `UVRPC_CANT_FIND_SERVICE`| the `udcs` service isn't in `unirpcservices` (or is malformed) — see above |
+| 81015 | `UVRPC_TIMEOUT`          | connection timed out |
+| 81016 | `UVRPC_REFUSED`         | `unirpcd` isn't running — `startunirpcd` (or `startud`) |
+| 81018 | `UVRPC_SERVICE_PAUSED`   | the service is paused on the server |
+| 81019 | `UVRPC_BAD_TRANSPORT`    | invalid transport — check the `TCP/IP` field in the service line |
+| 81030 | `UVRPC_SSL_NOT_SUPPORTED`| the client asked for SSL the server doesn't offer |
