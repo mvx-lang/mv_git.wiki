@@ -90,6 +90,41 @@ $ sudo ldconfig
 
 ---
 
+## `udt`: `Locale C.UTF-8 does not belong to current language group …`
+
+`udt` refuses to start, printing e.g. `Locale C.UTF-8 does not belong to current
+language group 255/192/129`.
+
+**Cause.** UniData validates the shell's locale against an allow-list of locale
+**names** it recognises — and it is the *name*, not UTF-8, that matters:
+
+| `$LANG` / `$LC_ALL` | `udt` starts? |
+|---------------------|:-------------:|
+| `en_US.UTF-8`       | ✅ |
+| `C`                 | ✅ |
+| `C.UTF-8`           | ❌ |
+| `POSIX`             | ❌ |
+
+So `en_US.UTF-8` is fine but `C.UTF-8` and `POSIX` are rejected. The catch is
+that **`C.UTF-8` is the default in exactly the contexts where a locale isn't
+inherited** — minimal cloud images, `sudo`/`su`, `cron`, `systemd` units, and
+non-interactive `ssh` — so `udt` can fail there even when your login shell is a
+perfectly good `en_US.UTF-8`.
+
+**Fix — give `udt` a locale it recognises:**
+
+```console
+$ export LANG=en_US.UTF-8      # or: export LANG=C   (avoid C.UTF-8 / POSIX)
+$ udt
+```
+
+Make it durable by exporting `LANG` in the caller's profile (or the account's
+UniData login), and in any `systemd`/`cron` unit that runs `udt`. Anything that
+spawns `udt` for you inherits the same rule — e.g. `udt-git`'s in-session verb
+setup shells out to `udt`, so it needs a recognised `LANG` in its environment too.
+
+---
+
 ## The session connects but the login is rejected
 
 **Cause.** No PAM service for the connection service, so authentication falls
