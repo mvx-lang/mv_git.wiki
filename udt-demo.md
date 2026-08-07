@@ -29,13 +29,19 @@ Everything below was captured live from a fresh Rocky 8 + UniData 8.3.2 containe
 
 ## 1 — Download and install the release
 
+The `udt-git` binary can live **anywhere on `PATH`** — nothing ties it to
+UniData's own `bin`. `/usr/local/bin` is the recommended spot (its UniData
+libraries resolve through `ldconfig`, not a baked-in rpath). Put the in-session
+verb source (`GIT.udt.b`) where `udt-git` looks for it — `$UDTHOME/lib/mvgit/`
+(or beside the binary, or at `$MVGIT_VERB`):
+
 ```console
-$ curl -fsSLO https://github.com/mvx-lang/mv_git/releases/download/0.1/mv-lang_git-0.1-udt-linux-x86_64-le.tar.gz
+$ tar xzf mvx-lang_git-1.3.1-udt-linux-x86_64-le.tar.gz
 
-$ tar xzf mv-lang_git-0.1-udt-linux-x86_64-le.tar.gz
-
-$ cp mv-lang_git-0.1-udt-linux-x86_64-le/udt-git /usr/local/bin/  &&  udt-git 2>&1 | head -1
+$ sudo install -m755 udt-git /usr/local/bin/  &&  udt-git 2>&1 | head -1
 usage: udt-git [-a account] <command> [args]
+
+$ sudo mkdir -p /usr/ud83/lib/mvgit  &&  sudo cp GIT.udt.b /usr/ud83/lib/mvgit/
 ```
 
 ## 2 — Point at the UniData server and demo account
