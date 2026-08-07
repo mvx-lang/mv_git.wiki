@@ -13,11 +13,19 @@ Everything below was captured live from a fresh Rocky 8 + UniData 8.3.2 containe
   listening, the `udcs` service, a login user + password). A stock UniData
   install has this; for the build container see the appendix.
 - The bundled **`demo`** account (`$UDTHOME/demo`).
-- **`libgit2` 1.9.x** present at runtime. The release binary links
-  `libgit2.so.1.9`, so a different major.minor will not load. Distro packages
-  are usually far older (Rocky/RHEL 8 ships **0.26**), so build 1.9.x from
-  source (below). *(Building `udt-git` yourself needs libgit2 ≥ 1.0 — but the
-  resulting binary then requires whatever version you built it against.)*
+- **`libgit2` at runtime.** The release binary links `libgit2.so.1.7` (libgit2's
+  soname is `major.minor`, so a different series won't load). On Enterprise Linux
+  8 that comes straight from EPEL — no compiler needed:
+
+  ```console
+  $ sudo dnf install -y epel-release
+  $ sudo dnf install -y libgit2_1.7
+  ```
+
+  Confirm the release actually resolves it with `sh preflight.sh`. *(The base
+  RHEL/Rocky 8 `libgit2` is 0.26 and will not work. Building `udt-git` yourself
+  needs libgit2 ≥ 1.0, and the resulting binary needs whatever series you built
+  it against — the official EL8 build uses EPEL's `libgit2_1.7`.)*
 
 ## 1 — Download and install the release
 

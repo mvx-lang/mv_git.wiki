@@ -123,41 +123,37 @@ The session opened fine, but the target has no records to stage.
 
 ## `libgit2` missing or wrong version
 
-**Version required.** The `udt-git` release binary dynamically links
-**`libgit2.so.1.9`** — i.e. libgit2 **1.9.x**. libgit2's soname is
-`major.minor`, so a different series (1.8, 1.10, or the ancient 0.26) will
-**not** load, even though the file is called `libgit2.so`. Check what the binary
-actually needs with `ldd ./udt-git | grep libgit2`.
+**Version required.** The official EL8 `udt-git` release binary dynamically links
+**`libgit2.so.1.7`** — i.e. libgit2 **1.7.x**. libgit2's soname is `major.minor`,
+so a different series (1.8, 1.9, or the ancient 0.26) will **not** load, even
+though the file is called `libgit2.so`. Check what *your* binary actually needs
+with `ldd ./udt-git | grep libgit2` — `preflight.sh` reports the same soname.
 
-- **Runtime (prebuilt release):** libgit2 **1.9.x**.
-- **Minimum to build from source:** libgit2 **≥ 1.0.0** (the engine uses
-  `git_blob_create_from_buffer`, added in 1.0). The binary you build then needs
-  whatever series you built it against — so build against 1.9.x to match the
-  released binaries.
-
-**Distros ship far older.** Rocky/RHEL 8 base only has **0.26.8**
-(`libgit2.so.26`). **EPEL 8** carries a newer versioned compat package,
-**`libgit2_1.7` = 1.7.2** (`dnf install epel-release && dnf install
-libgit2_1.7`, giving `libgit2.so.1.7`) — but that is **1.7, not 1.9**, so it
-does *not* satisfy a release binary linked against `.so.1.9`. No 1.8/1.9 is
-packaged for EL8 anywhere.
-
-> **Tip.** If you build `udt-git` yourself, building it against EPEL's
-> `libgit2_1.7-devel` instead of a hand-built 1.9 means the binary needs only
-> `libgit2.so.1.7`, which end users can then get from EPEL with a single
-> `dnf install libgit2_1.7` — no source build on their side. The engine's floor
-> is 1.0, so 1.7 is fine.
-
-To match the **official 1.9.x** release binaries, build 1.9.x from source:
+**Install it from EPEL — no compiler needed.** RHEL/Rocky/Alma **8** carry the
+versioned compat package **`libgit2_1.7` (= 1.7.2, `libgit2.so.1.7`)** in EPEL:
 
 ```console
-$ sudo dnf install -y gcc make cmake git openssl-devel zlib-devel
-$ git clone --depth 1 -b v1.9.1 https://github.com/libgit2/libgit2
-$ cmake -S libgit2 -B libgit2/b -DCMAKE_INSTALL_PREFIX=/usr/local \
-        -DCMAKE_INSTALL_LIBDIR=lib64 -DBUILD_TESTS=OFF -DUSE_SSH=OFF
-$ cmake --build libgit2/b -j2 && sudo cmake --install libgit2/b
-$ echo /usr/local/lib64 | sudo tee /etc/ld.so.conf.d/local.conf && sudo ldconfig
+$ sudo dnf install -y epel-release
+$ sudo dnf install -y libgit2_1.7
 ```
+
+The base-OS `libgit2` is only **0.26.8** (`libgit2.so.26`) and is far too old —
+`libgit2_1.7` is a *parallel-installable* package, so it does not conflict.
+
+**Building `udt-git` yourself.** The engine's floor is libgit2 **≥ 1.0.0** (it
+uses `git_blob_create_from_buffer`, added in 1.0); build against
+`libgit2_1.7-devel` so your binary matches the EPEL runtime above:
+
+```console
+$ sudo dnf install -y libgit2_1.7-devel gcc git
+$ LIBGIT2_LIBS='-l:libgit2.so.1.7' UDTHOME=/usr/ud83 sh build-udt.sh <stagedir>
+```
+
+(`libgit2_1.7-devel` ships no unversioned `libgit2.so` or pkgconfig, so link the
+exact soname with `-l:libgit2.so.1.7`; the headers are the standard `/usr/include`.)
+If instead you build against some other libgit2 (say a hand-built 1.9 under
+`/usr/local`), your binary then needs *that* series at runtime — `preflight.sh`
+always prints the exact soname to install.
 
 Then re-run `sh preflight.sh` until the libgit2 line is `ok`.
 
