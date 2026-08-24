@@ -1,42 +1,68 @@
 # mv_git — record-git for MultiValue
 
-**mv_git** is the record-git engine: git for a MultiValue account, where the
-account's hash-file records are read and written directly to/from git objects in
-the account's own `.git`, so the working tree *is* the live records (no export
-copy). It is a git drop-in that additionally understands MV accounts.
+**mv_git** puts a MultiValue account under real version control. It is git for
+hash-file records: the account's own records, dictionaries and VOC are read and
+written directly to and from git objects in the account's `.git`, so **the live
+account is the working tree**. There is no export copy to keep in step.
 
-The same engine is compiled per platform:
+Current release: **2.0.0** — see [the release notes][rel] for everything since
+1.6.1.
 
-- **mvx-git** — the build for [MVX](https://github.com/mvx-lang/mvx). MVX
-  consumes mv_git as a submodule at `packages/git` and builds `mvx-git` as part
-  of its system build.
-- **udt-git** — the build for Rocket **UniData** (in progress). Same commands,
-  same git history; records read through UniData's own file I/O.
+[rel]: https://github.com/mvx-lang/mv_git/releases/latest
+
+## Two ways to drive it
+
+Every platform gives you both, and since 2.0.0 **they commit identical bytes**,
+so it does not matter which one made a commit:
+
+| | |
+| --- | --- |
+| **In a session** | `GIT STATUS`, `GIT ADD -A`, `GIT COMMIT -m "..."` — a verb, cataloged in the account |
+| **From the shell** | `udt-git status`, `uv-git add -A`, `mvx-git commit -m "..."` — a drop-in for `git` |
+
+The CLIs take the same subcommands, flags and argument order as stock git, so
+existing habits and scripts carry over.
+
+## Platforms
+
+| Platform | CLI | Install guide | State |
+| --- | --- | --- | --- |
+| **Rocket UniData** | `udt-git` | [Installing on UniData](Installing-on-UniData) | Supported |
+| **Rocket UniVerse** | `uv-git` | [Installing on UniVerse](Installing-on-UniVerse) | Supported |
+| **[MVX](https://github.com/mvx-lang/mvx)** | `mvx-git` | [Installing on MVX](Installing-on-MVX) | Supported |
+| **jBASE** | `jb-git` | — | In development ([#114](https://github.com/mvx-lang/mv_git/issues/114)), expected in 2.1 |
+
+The same engine is compiled for each; only the record layer differs.
+
+## Where to go next
+
+- **[Installing on UniData](Installing-on-UniData)** · **[UniVerse](Installing-on-UniVerse)** · **[MVX](Installing-on-MVX)**
+- **[Command reference](Command-reference)** — all 24 commands, verb and CLI
+- **[Git structure of an account](Account-git-structure)** — what a commit actually contains
+- **[UniData demo walkthrough](udt-demo)** — a captured end-to-end session
+- **[UniData troubleshooting](UniData-troubleshooting)**
+
+## Try it without installing anything into your own data
+
+There is a demo account built for exactly this — clone it, break it, throw it
+away:
+
+```console
+$ udt-git clone https://github.com/mvx-lang/demo.git mydemo
+```
+
+A fresh clone reads clean (`status` reports nothing) through both the CLI and the
+verb. If yours does not, that is a bug worth reporting.
 
 ## Open account format
 
 An account is exchanged between platforms in a backend-neutral **open account
-format**, opt-in via the git config flag `mvx.openaccount` (the `core.autocrlf`
-analogue):
+format**, opt-in per repository via `mvx.openaccount` — the `core.autocrlf`
+analogue. A UniData account committed in the open form rebuilds as a live
+UniVerse or MVX account, and vice versa. See
+[Git structure of an account](Account-git-structure).
 
-- the committed working tree *is* the open form (legible records + dictionaries);
-- `.DICT/%FILE%` carries just the portable class `DIR` or `hash`;
-- `VOC`/`MD` hold portable `F` file pointers;
-- the account descriptor is `.mv-account` (converted `.mvx` ↔ `.mv-account`);
-  UniData has no on-disk descriptor, so udt-git reads it transiently.
+## Licence and source
 
-So a clone/checkout by one build rebuilds into a live account on the other.
-
-## Building
-
-As an MVX submodule the build is driven by MVX's `mkpkg.sh`. Standalone, point
-it at a built MVX source tree:
-
-```sh
-MVX_ROOT=/path/to/mvx-lang ./build-native.sh
-```
-
-## Source layout
-
-`src/mvxgit.c` — the engine; `src/mvx-git.c` — the CLI; `BP/`, `VOC/`, `PKG` —
-the MVX package (the `GIT` verb and subroutines).
+GPL-2.0-only. Source, releases and issues:
+[github.com/mvx-lang/mv_git](https://github.com/mvx-lang/mv_git).

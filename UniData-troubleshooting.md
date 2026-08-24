@@ -1,5 +1,16 @@
 # UniData troubleshooting — deploying `udt-git`
 
+> **Read this first.** Several entries below describe UniObjects/UniRPC session
+> errors (`81xxx`, `udcs`, `unirpcd`, login rejection). Since
+> [#45](https://github.com/mvx-lang/mv_git/issues/45) the CLI no longer connects
+> that way — it starts a UniData session **as you** over a pipe, with no host,
+> service or stored password. If you are on 2.0.0 or later, those entries do not
+> apply to `udt-git`; they are kept for anyone using UniRPC for other reasons.
+>
+> Still current and worth checking: **libgit2 missing or wrong version**, the
+> **locale** rejection, the **repository ownership** check, and **`add` staging
+> 0 records**.
+
 The [UniData demo](udt-demo) shows the setup on a correctly-configured server.
 This page is the flip side: **symptoms you may hit and how to fix them**, mostly
 around UniObjects/UniRPC, which a stock install (or a Trial Edition) does not

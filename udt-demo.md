@@ -1,11 +1,14 @@
-# Installing and using `udt-git` on UniData — demo account walkthrough
+# UniData demo account walkthrough
 
-A shell transcript of downloading the `mv_git` UniData release, installing it on
-a clean system, and version-controlling records in UniData's bundled **`demo`**
+A shell transcript of version-controlling records in UniData's bundled **`demo`**
 account with `init` / `add` / `commit`.
 
-Everything below was captured live from a fresh Rocky 8 + UniData 8.3.2 container
-(the `udt-builder` image, configured as a UniData server — see the appendix).
+> **Installing is documented separately and more fully in
+> [Installing on UniData](Installing-on-UniData).** This page is the walkthrough
+> that follows it.
+
+Captured from a fresh Rocky 8 + UniData 8.3.2 container (the `udt-builder`
+image).
 
 ## Prerequisites
 
@@ -27,31 +30,35 @@ Everything below was captured live from a fresh Rocky 8 + UniData 8.3.2 containe
   needs libgit2 ≥ 1.0, and the resulting binary needs whatever series you built
   it against — the official EL8 build uses EPEL's `libgit2_1.7`.)*
 
-## 1 — Download and install the release
+## 1 — Install
 
-The `udt-git` binary can live **anywhere on `PATH`** — nothing ties it to
-UniData's own `bin`. `/usr/local/bin` is the recommended spot (its UniData
-libraries resolve through `ldconfig`, not a baked-in rpath). Put the in-session
-verb source (`GIT.udt.b`) where `udt-git` looks for it — `$UDTHOME/lib/mvgit/`
-(or beside the binary, or at `$MVGIT_VERB`):
+See [Installing on UniData](Installing-on-UniData) for the full procedure. In
+short, from the [latest release](https://github.com/mvx-lang/mv_git/releases/latest):
 
 ```console
-$ tar xzf mvx-lang_git-1.3.1-udt-linux-x86_64-le.tar.gz
-
-$ sudo install -m755 udt-git /usr/local/bin/  &&  udt-git 2>&1 | head -1
-usage: udt-git [-a account] <command> [args]
-
-$ sudo mkdir -p /usr/ud83/lib/mvgit  &&  sudo cp GIT.udt.b /usr/ud83/lib/mvgit/
+$ tar xzf mv_git-2.0.0-udt-linux-x86_64-le.tar.gz
+$ cd mv_git
+$ ./install.sh
 ```
 
-## 2 — Point at the UniData server and demo account
+That installs `udt-git` to `/usr/local/bin`, builds the CallC library, and
+globally catalogs the `GIT` verb.
 
-`udt-git` opens a UniObjects session using these environment variables:
+## 2 — Identify yourself to git
+
+`udt-git` runs a UniData session **as you** — there is no host, service or
+password to configure. Only git's own author identity is needed:
 
 ```console
-$ export UDT_HOST=127.0.0.1 UDT_SERVICE=udcs UDT_USER=root UDT_PASSWORD=******
 $ export GIT_AUTHOR_NAME="Demo User" GIT_AUTHOR_EMAIL=demo@example.com
 ```
+
+> Older revisions of this page set `UDT_HOST`, `UDT_SERVICE`, `UDT_USER` and
+> `UDT_PASSWORD` for a UniObjects/UniRPC connection. The CLI no longer uses that
+> route — it authenticated with a stored password rather than as the person
+> running the command
+> ([#45](https://github.com/mvx-lang/mv_git/issues/45)). Those variables, and
+> the UniRPC server setup, are no longer required.
 
 ## 3 — Version-control the demo account
 
@@ -90,6 +97,11 @@ from history — no export copy, the account's own records are the working tree.
 ---
 
 ## Appendix — configuring the build container as a UniData server
+
+> **No longer needed for `udt-git`.** This turned the build container into a
+> UniObjects/UniRPC *server*, which the CLI required before
+> [#45](https://github.com/mvx-lang/mv_git/issues/45). It is kept only for
+> anyone who needs UniRPC for other reasons.
 
 The `udt-builder` image is built for *compiling* packages (it runs `udt`
 locally), so it ships without the UniObjects/UniRPC server layer. These one-time

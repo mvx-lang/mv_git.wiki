@@ -1,11 +1,12 @@
-# The git structure of an MVX account
+# The git structure of an account
 
-An MVX account is a normal git repository. On disk the working tree is the **live
+A MultiValue account is a normal git repository — on UniData, UniVerse and MVX
+alike. On disk the working tree is the **live
 native account** (records in a hash/LMDB store or as directory files), but the
 git **objects** store the account in a portable, human-readable shape so it
 browses and diffs on GitHub and can move between MultiValue platforms.
 
-`mvx-git` translates between the two at the git boundary: `commit` writes the
+The engine translates between the two at the git boundary: `commit` writes the
 portable shape from the live account; `clone` builds the live account straight
 from the git objects (never writing the portable shape to disk). A plain `git`
 user sees only ordinary files and directories.
@@ -64,6 +65,38 @@ mvx-git config mvx.openaccount true      # or: mvx-git clone --open-account <url
 The open form carries nothing backend-specific, so `udt-git` (UniData) can rebuild
 the same account — including files that have no on-disk control record there
 (`%FILE%`, `%INDEXES%`), which it generates virtually.
+
+## Dictionaries across platforms
+
+The dictionary *is* the schema, so it has to mean the same thing on the other
+side. Native layouts differ, and the committed form is canonical — the engine
+projects between them rather than storing whatever the local platform happens
+to use:
+
+| | Native | In git (canonical) |
+| --- | --- | --- |
+| single/multi-value flag | attribute 6 on UniData/UniVerse | attribute 7 |
+| association | attribute 7 | attribute 6 |
+| I-type expression | `TRANS('STATES',STATE,'NAME','X')` | `TRANS(STATES,5,NAME,X)` |
+
+Also normalised so an account does not churn when it crosses:
+
+- **`@ID`** — a generated key item is not committed; it is regenerated on the
+  other side ([#96](https://github.com/mvx-lang/mv_git/issues/96)).
+- **Account furniture** — a stock account's own VOC records, the VOC dictionary
+  and the platform's SQL catalogue files are not account content and do not
+  travel ([#95](https://github.com/mvx-lang/mv_git/issues/95),
+  [#72](https://github.com/mvx-lang/mv_git/issues/72)).
+- **Trailing newline** — records committed from UniData end the way MVX writes
+  them, so a cross-platform commit does not rewrite every record
+  ([#94](https://github.com/mvx-lang/mv_git/issues/94)).
+- **The descriptor** names a portable class, never a backend — `hash`, not
+  `lmdb` ([#91](https://github.com/mvx-lang/mv_git/issues/91)).
+
+Both the CLI and the in-session verb apply this same projection, through one
+implementation. Before 2.0.0 they did not, which is why a freshly cloned account
+could read clean from the shell and dirty from a session
+([#108](https://github.com/mvx-lang/mv_git/issues/108)).
 
 ## What each git command does
 
