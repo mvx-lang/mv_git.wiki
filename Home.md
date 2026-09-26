@@ -37,9 +37,11 @@ The same engine is compiled for each; only the record layer differs.
 
 ### OpenQM — ported, waiting on upstream
 
-The OpenQM port is built and working against
-[ScarletDME](https://github.com/geneb/ScarletDME), and **it is not released
-yet**, because four fixes it depends on are still open upstream:
+The OpenQM port lives on the
+[`243-openqm-port`](https://github.com/mvx-lang/mv_git/tree/243-openqm-port)
+branch — `qm-git`, the QMClient record arm, the `CCALL` half, and the `qm/`
+install glue. **It is not released yet**, because four fixes it depends on are
+still open upstream:
 
 | PR | what it fixes |
 |---|---|
