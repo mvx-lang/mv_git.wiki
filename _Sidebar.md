@@ -10,6 +10,7 @@
 - [MVX](Installing-on-MVX)
 
 **Reference**
+- [Layers: the verb and the command line](Layers)
 - [Git structure of an account](Account-git-structure)
 - [UniData demo walkthrough](udt-demo)
 - [UniData troubleshooting](UniData-troubleshooting)
