@@ -21,8 +21,12 @@ Standalone against a **built** MVX source tree:
 $ MVX_ROOT=/path/to/mvx-lang ./build-native.sh
 ```
 
-`build-native.sh` needs the MVX runtime headers (`$MVX_ROOT/runtime/include`),
-`libmvxrt` (`$MVX_ROOT/build/lib`), and `libgit2`.
+`build-native.sh` needs `libgit2` and the MVX toolchain: the **client library**
+`libmvxc` and its header `mvxc.h`, which is what `mvx-git` links now. An
+installed toolchain has both under `$MVXHOME` (`include/` and `lib/`); a source
+tree splits them, so it also needs `$MVX_ROOT/client/include` and
+`$MVX_ROOT/build` alongside the runtime's own `runtime/include` and
+`build/lib`.
 
 Runtime symbols (`mv_*`, `mvx_*`) resolve from the host program at load, exactly
 as the storage drivers do; libgit2 links into this one library.

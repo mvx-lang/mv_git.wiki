@@ -36,6 +36,7 @@ Those names are bound **at compile time**, one binary per platform
 | build flag | records come from | file |
 |---|---|---|
 | *(default)* | the MVX runtime, libmvxrt | `mvx_runtime.h` |
+| `MVXGIT_MVXC` | the MVX **client library**, libmvxc — what `mvx-git` is built with | `mvxcgit_rt.c` |
 | `MVXGIT_UDT` | UniData's InterCall API | `udtgit_rt.c` |
 | `MVXGIT_JBASE` | jBASE's `Jedi*` API | `jbasegit_rt.c` |
 | `MVXGIT_GITD` | a session running `BP/GIT.AGENT`, over a pipe | `agent_rt.c` |
@@ -98,15 +99,18 @@ already sitting in**. What varies is only where libgit2 runs:
         ------------+------------------------------------------
         MVX         jBASE              UniData / UniVerse
         |           |                  |
-   direct C into   direct C into    mvsession: start ONE session
-   the runtime     Jedi*            running BP/GIT.AGENT and talk
-   (-> libmvxc)    (session object  to it over a pipe
+   libmvxc, the    direct C into    mvsession: start ONE session
+   client library  Jedi*            running BP/GIT.AGENT and talk
+                   (session object  to it over a pipe
                    factory)         (agent_rt.c + mvsession.c)
 ```
 
-- **MVX and jBASE** can make a connection from C directly — libmvxrt on MVX
-  (moving to the `libmvxc` client library), `JBASESessionObjectFactory()` on
-  jBASE. OpenQM will join this column.
+- **MVX and jBASE** can make a connection from C directly. On MVX that is the
+  **`libmvxc` client library** — the same contract `mv-connect` and any language
+  binding uses, so `mvx-git` is not a special case with privileged access to the
+  runtime's internals; it links `libmvxc` alone and references no `mvx_*` symbol
+  (mvx-lang/mv_git#267). jBASE uses `JBASESessionObjectFactory()`. OpenQM will
+  join this column.
 - **UniData and UniVerse** cannot: their record APIs either need a session or
   are not reachable from an outside process at all. So the CLI starts one — a
   single session running `BP/GIT.AGENT` — and speaks to it over a pipe.

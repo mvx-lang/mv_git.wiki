@@ -5,7 +5,7 @@ hash-file records: the account's own records, dictionaries and VOC are read and
 written directly to and from git objects in the account's `.git`, so **the live
 account is the working tree**. There is no export copy to keep in step.
 
-Current release: **2.0.0** — see [the release notes][rel] for everything since
+Current release: **2.1.0** — see [the release notes][rel] for everything since
 1.6.1.
 
 [rel]: https://github.com/mvx-lang/mv_git/releases/latest
@@ -30,9 +30,35 @@ existing habits and scripts carry over.
 | **Rocket UniData** | `udt-git` | [Installing on UniData](Installing-on-UniData) | Supported |
 | **Rocket UniVerse** | `uv-git` | [Installing on UniVerse](Installing-on-UniVerse) | Supported |
 | **[MVX](https://github.com/mvx-lang/mvx)** | `mvx-git` | [Installing on MVX](Installing-on-MVX) | Supported |
-| **jBASE** | `jb-git` | — | In development ([#114](https://github.com/mvx-lang/mv_git/issues/114)), expected in 2.1 |
+| **jBASE** | `jb-git` | — | Supported, since 2.1.0 |
+| **OpenQM / [ScarletDME](https://github.com/geneb/ScarletDME)** | `qm-git` | — | In development ([#243](https://github.com/mvx-lang/mv_git/issues/243)) — see below |
 
 The same engine is compiled for each; only the record layer differs.
+
+### OpenQM — ported, waiting on upstream
+
+The OpenQM port is built and working against
+[ScarletDME](https://github.com/geneb/ScarletDME), and **it is not released
+yet**, because four fixes it depends on are still open upstream:
+
+| PR | what it fixes |
+|---|---|
+| [ScarletDME#107](https://github.com/geneb/ScarletDME/pull/107) | the shipped `docker/Dockerfile` does not build at all — so there is no reproducible instance to build or test against |
+| [ScarletDME#109](https://github.com/geneb/ScarletDME/pull/109) | link `qm` with `-rdynamic`; without it a `CCALL`'d library cannot resolve `dh_open` and `dlopen` simply returns NULL |
+| [ScarletDME#111](https://github.com/geneb/ScarletDME/pull/111) | `CCALL` truncated every pointer argument to 32 bits on a 64-bit build — passing a buffer faulted the process |
+| [ScarletDME#113](https://github.com/geneb/ScarletDME/pull/113) | `CCALL` sized string 2's allocation from string 1, overflowing the heap |
+
+The last three are what the **in-session `GIT` verb** needs: it reaches records
+through `CCALL` into QM's own `dh_` layer, which is binary-clean and direct.
+The `qm-git` **command line** takes the other route, QMClient, which works on
+stock ScarletDME today — but QMClient's `QMWrite` takes no length and truncates
+a record at its first NUL, so it needs an encoding for binary content that the
+`CCALL` path does not.
+
+mv_git ships the command line and the in-session verb together, never the
+command line alone, so the OpenQM release waits for those PRs. The
+investigation behind all of this, including the measurements, is on
+[#243](https://github.com/mvx-lang/mv_git/issues/243).
 
 ## Where to go next
 
