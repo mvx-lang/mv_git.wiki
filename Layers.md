@@ -76,10 +76,42 @@ already sitting in**. What varies is only where libgit2 runs:
   session (no InterCall, no second licence) and calls these only for the libgit2
   work; C never calls back into BASIC."*
 - **jBASE** — `jbasecallc.c`, a DEFC entry point, same shape.
-- **UniVerse** — UniVerse has no CallC, so the git-object work *cannot* run
-  in-process. It goes to **`mvgitd`**, a background process that has **no record
-  layer at all** (`gitd_rt.c`: the record primitives abort if ever reached). The
-  records never leave the session; only git objects cross the boundary.
+- **UniVerse** — the git-object work goes to **`mvgitd`**, a background process
+  that has **no record layer at all** (`gitd_rt.c`: the record primitives abort
+  if ever reached). The records never leave the session; only git objects cross
+  the boundary.
+
+  **Not because UniVerse lacks a CallC equivalent — it has one.** GCI, the
+  General Calling Interface: declarations in `$UVHOME/GCI`, C in
+  `$UVHOME/gcidir`, built into `$UVHOME/bin/libu2gci.so`. It works on a *trial*
+  licence, as an unprivileged user, in an ordinary account, with no rebuild —
+  measured, not assumed:
+
+  ```
+  DECLARE GCI getpid
+  A = getpid()          → 1857395
+  ```
+
+  A **function** call, not `CALL` — `CALL getpid(PID)` compiles clean and then
+  fails at run time looking for a BASIC subroutine. The shipped example is
+  `$UVHOME/BP/GETLOCALTIME`, which does `DECLARE GCI GetLocalTime` then
+  `status = GetLocalTime(...)`. None of the GCI *administration* (`CATALOG.GCI`,
+  the `GCI` and `DATA.TYPES` VOC pointers) is needed to call a function already
+  in the library.
+
+  **The obstacle is adding your own C.** The functions live in one library per
+  installation, owned by the DBA account and built from the vendor's own
+  `gcidir`, so shipping libgit2 into it means root, a compiler, and rebuilding a
+  vendor library alongside its own objects — on a customer's licensed install.
+  `gci.install`, `gci.delete` and `gci.menu.u` are root-only scripts. And
+  `gci.h` redefines `malloc`/`free` to `u2malloc`/`u2free`, so anything linked in
+  allocates through UniVerse: a library calling plain `malloc` internally mixes
+  allocators, and that fails at run time rather than at build time.
+
+  A background process avoids all of it, and *a session is a licence* argued for
+  one independently. Not established either way: whether a package can register
+  a **separate** library rather than extending the vendor's. That is the
+  question to settle before reopening this.
 
 `BP/GIT` says this itself, before it does anything:
 
